@@ -25,9 +25,11 @@ const router = useRouter()
 const handleLogin = async () => {
   try {
     await auth.login({ email: email.value, password: password.value })
-    router.push('/dashboard')
+    // MAGIA AQUÍ: Si el guardia nos guardó una ruta previa, vamos ahí. Si no, al admin.
+    const redirectPath = router.currentRoute.value.query.redirect || '/admin'
+    router.push(redirectPath)
   } catch (err) {
-    error.value = 'Credenciales incorrectas' // Requisito de la rúbrica [cite: 1626]
+    error.value = 'Credenciales incorrectas'
   }
 }
 </script>
