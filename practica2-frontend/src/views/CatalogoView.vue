@@ -18,6 +18,14 @@
         <h3>{{ producto.nombre }}</h3>
         <p>Precio: ${{ producto.precio }}</p>
         <router-link :to="`/catalogo/${producto.id}`">Ver Detalle</router-link>
+        <button @click="carrito.agregar(producto)" style="display: block; margin-top: 10px; padding: 5px; width: 100%; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">
+          <template v-if="carrito.cantidadDeProducto(producto.id) > 0">
+            En carrito ({{ carrito.cantidadDeProducto(producto.id) }})
+          </template>
+          <template v-else>
+            Agregar al carrito
+          </template>
+        </button>
       </div>
     </div>
 
@@ -25,7 +33,10 @@
   </div>
 </template>
 
+
 <script setup>
+import { useCarritoStore } from '../stores/carrito'
+const carrito = useCarritoStore()
 import { ref, computed, onMounted } from 'vue'
 import api from '../plugins/axios'
 

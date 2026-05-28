@@ -20,6 +20,12 @@ const routes = [
     props: true // Esto permite que Vue pase el "id" de la URL directo al archivo
   },
   { 
+    // NUEVA RUTA: El carrito de compras
+    path: '/carrito', 
+    name: 'carrito', 
+    component: () => import('../views/CartView.vue') 
+  },
+  { 
     path: '/login', 
     name: 'login', 
     component: () => import('../views/LoginView.vue') 
