@@ -36,11 +36,11 @@ const routes = [
     component: () => import('../views/RegisterView.vue') 
   },
   
-  // Rutas Privadas (Con Layout anidado)
+  // Rutas Privadas (Con Layout anidado y validación de ROL)
   { 
     path: '/admin', 
     component: () => import('../layouts/AdminLayout.vue'),
-    meta: { requiresAuth: true }, // Letrero de "Zona VIP"
+    meta: { requiresAuth: true, requiresAdmin: true }, 
     children: [
       { path: '', name: 'admin-dashboard', component: () => import('../views/admin/DashboardView.vue') },
       { path: 'productos', name: 'admin-productos', component: () => import('../views/admin/ProductosView.vue') }
@@ -60,22 +60,35 @@ const router = createRouter({
   routes
 })
 
-// El guardia de seguridad avanzado
+
 router.beforeEach(async (to, from, next) => {
   const auth = useAuthStore()
 
-  // Si tiene pulsera (token) pero no sabemos su nombre, pregúntaselo a la cocina
   if (auth.token && !auth.user) {
-    await auth.fetchUser()
+    try {
+  
+      await auth.fetchUser()
+    } catch (error) {
+  
+      auth.token = null
+      localStorage.removeItem('token')
+    }
   }
 
-  // Si va a una zona VIP y no tiene pulsera...
+
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
-    // Lo mandamos al login, pero guardamos a dónde quería ir (redirect)
-    next({ path: '/login', query: { redirect: to.fullPath } })
-  } else {
-    next()
+ 
+    return next({ path: '/login', query: { redirect: to.fullPath } })
   }
+
+
+  if (to.meta.requiresAdmin && auth.user?.rol !== 'admin') {
+    alert('Acceso denegado: Área exclusiva para administradores.')
+    return next('/catalogo') 
+  }
+
+
+  next()
 })
 
 export default router

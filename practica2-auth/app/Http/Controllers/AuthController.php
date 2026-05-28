@@ -19,6 +19,8 @@ class AuthController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
+            // MAGIA: Si el correo es admin@admin.com, es admin. Si no, es cliente.
+            'rol' => $request->email === 'admin@admin.com' ? 'admin' : 'cliente'
         ]);
 
         $token = $user->createToken('auth-token')->plainTextToken; // Genera la pulsera
