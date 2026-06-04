@@ -19,7 +19,7 @@ class CategoriaProductoSeeder extends Seeder
             ]);
             
             // Crea 5 productos para cada categoría
-            Producto::factory(5)->create(['categoria_id' => $cat->id]);
+            Producto::factory(15)->create(['categoria_id' => $cat->id]);
         }
     }
 }
