@@ -2,7 +2,7 @@
   <div style="padding: 20px; max-width: 600px; margin: 0 auto;">
     <h2>Agregar Nuevo Producto</h2>
     
-    <div v-if="mensaje" style="background: #d4edda; color: #155724; padding: 10px; border-radius: 5px; margin-bottom: 15px; text-align: center; font-weight: bold;">
+    <div v-if="mensaje" :style="{ background: mensaje.includes('❌') ? '#f8d7da' : '#d4edda', color: mensaje.includes('❌') ? '#721c24' : '#155724', padding: '10px', borderRadius: '5px', marginBottom: '15px', textAlign: 'center', fontWeight: 'bold' }">
       {{ mensaje }}
     </div>
 
@@ -10,7 +10,6 @@
       <input v-model="form.nombre" placeholder="Nombre del producto" required style="padding: 8px;" />
       <input v-model="form.descripcion" placeholder="Descripción" style="padding: 8px;" />
       
-      <!-- MAGIA AQUÍ: El Select de Categorías -->
       <select v-model="form.categoria_id" style="padding: 8px;" required>
         <option value="">-- Selecciona una categoría --</option>
         <option v-for="cat in categorias" :key="cat.id" :value="cat.id">
@@ -30,24 +29,46 @@
         <img :src="preview" alt="Preview" style="max-width: 200px; border: 2px dashed #ccc; border-radius: 8px; padding: 5px;" />
       </div>
 
-      <button type="submit" :disabled="cargando" style="background: #4CAF50; color: white; padding: 12px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
+      <button type="submit" v-can="'crear'" :disabled="cargando" style="background: #4CAF50; color: white; padding: 12px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
         <span v-if="cargando">⏳ Guardando...</span>
         <span v-else>Guardar producto</span>
       </button>
     </form>
+
+    <div style="margin-top: 30px; border-top: 2px solid #eee; padding-top: 20px;">
+      <h3>Simulador de Permisos</h3>
+      <p>Tu rol actual es: <span style="background: black; color: white; padding: 3px 8px; border-radius: 5px; text-transform: uppercase;">{{ authStore.user?.rol || 'Desconocido' }}</span></p>
+      
+      <div style="display: flex; gap: 10px; margin-top: 10px;">
+        <button v-can="'editar'" style="background: #ffc107; padding: 10px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
+          Botón Editar (Admin / Editor)
+        </button>
+        
+        <button v-can="'eliminar'" style="background: #dc3545; color: white; padding: 10px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
+          Botón Eliminar (SOLO ADMIN)
+        </button>
+      </div>
+      <p style="font-size: 0.8rem; color: gray; margin-top: 10px;">
+        * Si no ves alguno de estos botones, es porque la directiva <b>v-can</b> está bloqueando tu acceso por seguridad.
+      </p>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { reactive, ref, onMounted } from 'vue'
 import api from '../../plugins/axios'
+// Importamos Pinia para tener acceso al rol y permisos del usuario actual 
+import { useAuthStore } from '../../stores/auth'
+
+const authStore = useAuthStore() // Inicializamos el store
 
 const form = reactive({ nombre: '', precio: '', descripcion: '', stock: '', categoria_id: '' })
 const imagen = ref(null)
 const preview = ref(null)
 const cargando = ref(false)
 const mensaje = ref('')
-const categorias = ref([]) // Guardará las categorías de la BD
+const categorias = ref([])
 
 // Cargar categorías al entrar a la página
 onMounted(async () => {
@@ -55,7 +76,7 @@ onMounted(async () => {
     const { data } = await api.get('/categorias')
     categorias.value = data.data
   } catch (error) {
-    console.error(error)
+    console.error("Error cargando categorías:", error)
   }
 })
 
@@ -74,7 +95,7 @@ const guardar = async () => {
     fd.append('descripcion', form.descripcion)
     fd.append('precio', form.precio)
     fd.append('stock', form.stock)
-    fd.append('categoria_id', form.categoria_id) // Enviamos la categoría
+    fd.append('categoria_id', form.categoria_id)
     if (imagen.value) fd.append('imagen', imagen.value)
 
     await api.post('/productos', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
@@ -82,14 +103,21 @@ const guardar = async () => {
     mensaje.value = '¡Producto creado con éxito!'
     setTimeout(() => { mensaje.value = '' }, 3000)
     
+    // Limpiamos el formulario
     form.nombre = ''; form.descripcion = ''; form.precio = ''; form.stock = ''; form.categoria_id = ''
     imagen.value = null; preview.value = null
 
   } catch (error) {
-    mensaje.value = '❌ Ocurrió un error.'
-    setTimeout(() => { mensaje.value = '' }, 3000)
+    console.error(error)
+    // 🛡️ Manejo de errores mejorado: Verificamos si el backend nos botó por permisos (Error 403)
+    if (error.response?.status === 403) {
+      mensaje.value = '❌ Acceso denegado: No tienes permisos para realizar esta acción.'
+    } else {
+      mensaje.value = '❌ Ocurrió un error al intentar guardar.'
+    }
+    setTimeout(() => { mensaje.value = '' }, 4000)
   } finally {
     cargando.value = false
   }
 }
-</script>
+</script> 

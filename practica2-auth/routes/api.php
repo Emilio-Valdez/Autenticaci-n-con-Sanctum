@@ -4,11 +4,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ProductoController; 
-use App\Http\Controllers\CategoriaController; // <-- Importamos el nuevo controlador
+use App\Http\Controllers\CategoriaController;
 
-// 
+
 // RUTAS PÚBLICAS (Sin pulsera)
-// 
+
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 
@@ -16,21 +16,23 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::get('/productos', [ProductoController::class, 'index']);
 Route::get('/productos/{producto}', [ProductoController::class, 'show']);
 
-// Categorías (Agregado para la Práctica 06)
+// Categorías
 Route::apiResource('categorias', CategoriaController::class);
 Route::get('categorias/{categoria}/productos', [CategoriaController::class, 'productos']);
 
 
-// 
-// RUTAS PRIVADAS (Zona Admin)
-// 
+
+// RUTAS PRIVADAS (Zona VIP / Usuarios Logueados)
+
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     
-    Route::get('/user', function (Request $request) {
-        return $request->user();
-    });
+    // MODIFICADO: Ahora apunta a nuestra función 'me' que calcula los permisos
+    Route::get('/user', [AuthController::class, 'me']);
 
-    // Guardar un producto nuevo (Con foto)
+    // Crear un producto nuevo (Protegido internamente por Policy para Admin/Editor)
     Route::post('/productos', [ProductoController::class, 'store']);
+
+    // NUEVO: Eliminar un producto (Protegido internamente por Policy SOLO para Admin)
+    Route::delete('/productos/{producto}', [ProductoController::class, 'destroy']);
 });

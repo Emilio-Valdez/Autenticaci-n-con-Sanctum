@@ -20,7 +20,7 @@ class AuthController extends Controller
             'email' => $request->email,
             'password' => Hash::make($request->password),
             // MAGIA: Si el correo es admin@admin.com, es admin. Si no, es cliente.
-            'rol' => $request->email === 'admin@admin.com' ? 'admin' : 'cliente'
+            'rol' => $request->email === 'admin@admin.com' ? 'admin' : ($request->email === 'editor@editor.com' ? 'editor' : 'cliente')
         ]);
 
         $token = $user->createToken('auth-token')->plainTextToken; // Genera la pulsera
@@ -52,7 +52,19 @@ class AuthController extends Controller
     }
 
     // ME: Devuelve los datos de quien trae la pulsera puesta
-    public function me(Request $request) {
-        return response()->json($request->user());
+    public function me(Request $request) 
+    {
+        $user = $request->user();
+        return response()->json([
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'rol' => $user->rol,
+            'permisos' => [
+                'crear' => \Illuminate\Support\Facades\Gate::allows('crear-producto'),
+                'editar' => \Illuminate\Support\Facades\Gate::allows('editar-producto'),
+                'eliminar' => \Illuminate\Support\Facades\Gate::allows('eliminar-producto'),
+            ],
+        ]);
     }
 }
