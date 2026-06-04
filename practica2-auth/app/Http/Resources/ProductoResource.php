@@ -18,6 +18,8 @@ class ProductoResource extends JsonResource
             // MAGIA AQUÍ: Si hay imagen, genera la ruta completa. Si no, manda null.
             'imagen_url' => $this->imagen ? asset('storage/' . $this->imagen) : null,
             'created_at' => $this->created_at,
+            'categoria_id' => $this->categoria_id,
+            'categoria' => new CategoriaResource($this->whenLoaded('categoria')),
         ];
     }
 }
