@@ -6,6 +6,7 @@ use App\Models\Producto;
 use Illuminate\Http\Request;
 use App\Http\Resources\ProductoResource;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use App\Http\Requests\StoreProductoRequest; // <-- Importamos nuestro nuevo escudo de validación
 
 class ProductoController extends Controller
 {
@@ -23,19 +24,14 @@ class ProductoController extends Controller
         return ProductoResource::collection($productos);
     }
 
-    public function store(Request $request)
+    // MAGIA AQUÍ: Inyectamos StoreProductoRequest en lugar del Request normal
+    public function store(StoreProductoRequest $request)
     {
-        // EL CADENERO: Verifica la Policy antes de dejarte crear un producto [cite: 466]
+        // 🛡️ EL CADENERO: Verifica la Policy antes de dejarte crear un producto
         $this->authorize('create', Producto::class);
 
-        $request->validate([
-            'nombre' => 'required|string',
-            'descripcion' => 'nullable|string',
-            'precio' => 'required|numeric',
-            'stock' => 'required|integer',
-            'categoria_id' => 'nullable|exists:categorias,id', // Optimización de seguridad
-            'imagen' => 'nullable|image|mimes:jpg,png,webp|max:2048',
-        ]);
+        // ¡Adiós a las validaciones kilométricas aquí! 
+        // StoreProductoRequest ya bloqueó automáticamente la petición si le faltaban datos o estaban mal.
 
         $data = $request->except('imagen');
 
@@ -52,10 +48,10 @@ class ProductoController extends Controller
         return new ProductoResource($producto);
     }
 
-    // NUEVO MÉTODO DESTROY: Para eliminar productos [cite: 468-472]
+    // MÉTODO DESTROY: Para eliminar productos
     public function destroy(Producto $producto)
     {
-        // EL CADENERO: Verifica que tengas rol de 'admin' antes de borrar [cite: 469]
+        // 🛡️ EL CADENERO: Verifica que tengas rol de 'admin' antes de borrar
         $this->authorize('delete', $producto);
         
         $producto->delete();

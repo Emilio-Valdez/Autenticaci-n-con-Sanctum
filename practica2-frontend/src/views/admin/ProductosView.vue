@@ -6,118 +6,108 @@
       {{ mensaje }}
     </div>
 
-    <form @submit.prevent="guardar" style="display: flex; flex-direction: column; gap: 15px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-      <input v-model="form.nombre" placeholder="Nombre del producto" required style="padding: 8px;" />
-      <input v-model="form.descripcion" placeholder="Descripción" style="padding: 8px;" />
+    <form @submit.prevent="onSubmit" style="display: flex; flex-direction: column; gap: 15px; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
       
-      <select v-model="form.categoria_id" style="padding: 8px;" required>
-        <option value="">-- Selecciona una categoría --</option>
-        <option v-for="cat in categorias" :key="cat.id" :value="cat.id">
-          {{ cat.nombre }}
-        </option>
-      </select>
+      <InputField label="Nombre del producto" v-model="nombre" :error="errors.nombre || erroresServidor.nombre?.[0]" placeholder="Ej. Casco Biker" />
+      <InputField label="Descripción" v-model="descripcion" :error="errors.descripcion || erroresServidor.descripcion?.[0]" />
+      
+      <div style="display: flex; flex-direction: column; gap: 5px;">
+        <label style="font-size: 0.9rem; font-weight: bold;">Categoría</label>
+        <select v-model="categoria_id" style="padding: 8px; border-radius: 4px; border: 1px solid #ccc;" :style="errors.categoria_id || erroresServidor.categoria_id ? 'border-color: red;' : ''">
+          <option value="" disabled>-- Selecciona --</option>
+          <option v-for="cat in categorias" :key="cat.id" :value="cat.id">{{ cat.nombre }}</option>
+        </select>
+        <span v-if="errors.categoria_id || erroresServidor.categoria_id" style="color: red; font-size: 0.8rem;">{{ errors.categoria_id || erroresServidor.categoria_id?.[0] }}</span>
+      </div>
 
       <div style="display: flex; gap: 10px;">
-        <input v-model="form.precio" type="number" step="0.01" placeholder="Precio ($)" required style="padding: 8px; flex: 1;" />
-        <input v-model="form.stock" type="number" placeholder="Stock disponible" required style="padding: 8px; flex: 1;" />
+        <div style="flex: 1;">
+          <InputField label="Precio ($)" type="number" v-model="precio" :error="errors.precio || erroresServidor.precio?.[0]" />
+        </div>
+        <div style="flex: 1;">
+          <InputField label="Stock" type="number" v-model="stock" :error="errors.stock || erroresServidor.stock?.[0]" />
+        </div>
       </div>
 
-      <label style="font-weight: bold; margin-top: 10px;">Foto de portada (Opcional):</label>
-      <input type="file" accept="image/*" @change="onImageChange" />
-
-      <div v-if="preview" style="text-align: center; margin-top: 10px;">
-        <img :src="preview" alt="Preview" style="max-width: 200px; border: 2px dashed #ccc; border-radius: 8px; padding: 5px;" />
+      <div style="display: flex; flex-direction: column; gap: 5px;">
+        <label style="font-weight: bold; margin-top: 10px;">Foto de portada (Opcional):</label>
+        <input type="file" accept="image/*" @change="onImageChange" />
+        <span v-if="erroresServidor.imagen" style="color: red; font-size: 0.8rem;">{{ erroresServidor.imagen[0] }}</span>
       </div>
 
-      <button type="submit" v-can="'crear'" :disabled="cargando" style="background: #4CAF50; color: white; padding: 12px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
+      <button type="submit" v-can="'crear'" :disabled="cargando" style="background: #4CAF50; color: white; padding: 12px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; margin-top: 10px;">
         <span v-if="cargando">⏳ Guardando...</span>
         <span v-else>Guardar producto</span>
       </button>
     </form>
-
-    <div style="margin-top: 30px; border-top: 2px solid #eee; padding-top: 20px;">
-      <h3>Simulador de Permisos</h3>
-      <p>Tu rol actual es: <span style="background: black; color: white; padding: 3px 8px; border-radius: 5px; text-transform: uppercase;">{{ authStore.user?.rol || 'Desconocido' }}</span></p>
-      
-      <div style="display: flex; gap: 10px; margin-top: 10px;">
-        <button v-can="'editar'" style="background: #ffc107; padding: 10px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
-          Botón Editar (Admin / Editor)
-        </button>
-        
-        <button v-can="'eliminar'" style="background: #dc3545; color: white; padding: 10px; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">
-          Botón Eliminar (SOLO ADMIN)
-        </button>
-      </div>
-      <p style="font-size: 0.8rem; color: gray; margin-top: 10px;">
-        * Si no ves alguno de estos botones, es porque la directiva <b>v-can</b> está bloqueando tu acceso por seguridad.
-      </p>
-    </div>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
+import { useForm, useField } from 'vee-validate'
+import { productoSchema } from '../../schemas/productoSchema'
+import InputField from '../../components/InputField.vue'
 import api from '../../plugins/axios'
-// Importamos Pinia para tener acceso al rol y permisos del usuario actual 
-import { useAuthStore } from '../../stores/auth'
 
-const authStore = useAuthStore() // Inicializamos el store
+// Configuración de VeeValidate
+const { handleSubmit, errors, resetForm } = useForm({
+  validationSchema: productoSchema
+})
 
-const form = reactive({ nombre: '', precio: '', descripcion: '', stock: '', categoria_id: '' })
+// Mapeo de campos para VeeValidate [cite: 481-487]
+const { value: nombre } = useField('nombre')
+const { value: descripcion } = useField('descripcion')
+const { value: precio } = useField('precio')
+const { value: stock } = useField('stock')
+const { value: categoria_id } = useField('categoria_id')
+
+// Estado adicional
 const imagen = ref(null)
-const preview = ref(null)
 const cargando = ref(false)
 const mensaje = ref('')
 const categorias = ref([])
+const erroresServidor = ref({})
 
-// Cargar categorías al entrar a la página
 onMounted(async () => {
-  try {
-    const { data } = await api.get('/categorias')
-    categorias.value = data.data
-  } catch (error) {
-    console.error("Error cargando categorías:", error)
-  }
+  const { data } = await api.get('/categorias')
+  categorias.value = data.data
 })
 
 const onImageChange = (e) => {
-  const file = e.target.files[0]
-  if (!file) return
-  imagen.value = file
-  preview.value = URL.createObjectURL(file) 
+  imagen.value = e.target.files[0] || null
 }
 
-const guardar = async () => {
+// Envío del formulario interceptado por VeeValidate
+const onSubmit = handleSubmit(async (values) => {
   cargando.value = true
+  erroresServidor.value = {}
+  
   try {
     const fd = new FormData()
-    fd.append('nombre', form.nombre)
-    fd.append('descripcion', form.descripcion)
-    fd.append('precio', form.precio)
-    fd.append('stock', form.stock)
-    fd.append('categoria_id', form.categoria_id)
+    fd.append('nombre', values.nombre)
+    fd.append('descripcion', values.descripcion || '')
+    fd.append('precio', values.precio)
+    fd.append('stock', values.stock)
+    fd.append('categoria_id', values.categoria_id)
     if (imagen.value) fd.append('imagen', imagen.value)
 
     await api.post('/productos', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
 
     mensaje.value = '¡Producto creado con éxito!'
     setTimeout(() => { mensaje.value = '' }, 3000)
-    
-    // Limpiamos el formulario
-    form.nombre = ''; form.descripcion = ''; form.precio = ''; form.stock = ''; form.categoria_id = ''
-    imagen.value = null; preview.value = null
-
+    resetForm()
+    imagen.value = null
   } catch (error) {
-    console.error(error)
-    // 🛡️ Manejo de errores mejorado: Verificamos si el backend nos botó por permisos (Error 403)
-    if (error.response?.status === 403) {
-      mensaje.value = '❌ Acceso denegado: No tienes permisos para realizar esta acción.'
+    if (error.response?.status === 422) {
+      // Si Laravel rebota la petición, guardamos sus mensajes para mostrarlos [cite: 496]
+      erroresServidor.value = error.response.data.errors
+      mensaje.value = '❌ Revisa los errores en el formulario.'
     } else {
-      mensaje.value = '❌ Ocurrió un error al intentar guardar.'
+      mensaje.value = '❌ Ocurrió un error inesperado.'
     }
-    setTimeout(() => { mensaje.value = '' }, 4000)
   } finally {
     cargando.value = false
   }
-}
-</script> 
+})
+</script>
