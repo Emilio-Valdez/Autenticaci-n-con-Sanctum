@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ProductoController; 
 use App\Http\Controllers\CategoriaController;
+use Illuminate\Support\Facades\Broadcast;
 
 
 // RUTAS PÚBLICAS (Sin pulsera)
@@ -37,4 +38,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/productos/{producto}', [ProductoController::class, 'destroy']);
 
     Route::apiResource('pedidos', App\Http\Controllers\PedidoController::class)->only(['store', 'show']);
+    
+    // Autorizar WebSockets usando Sanctum
+    Broadcast::routes(['middleware' => ['auth:sanctum']]);
+
 });

@@ -6,17 +6,19 @@ use App\Models\Pedido;
 use App\Models\Producto;
 use App\Jobs\EnviarConfirmacionPedido;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Auth; // <-- Agregamos esta clase oficial de Laravel
+use Illuminate\Support\Facades\Auth;
+
+// 1. IMPORTAMOS LOS EVENTOS AQUÍ ARRIBA (Esto quita el error rojo)
+use App\Events\NuevoPedidoRecibido;
+use App\Events\StockBajoAlerta;
 
 class PedidoController extends Controller
 {
     public function store(Request $request)
     {
-        // 1. Guardamos todo en una transacción (si algo falla, se cancela todo)
         $pedido = DB::transaction(function () use ($request) {
             $p = Pedido::create([
-                // Usamos la fachada Auth para que VS Code lo entienda perfectamente
-                'user_id' => Auth::id(), 
+                'user_id' => Auth::id(),
                 'total' => collect($request->items)->sum(fn($i) => $i['precio'] * $i['cantidad']),
             ]);
 
@@ -28,18 +30,25 @@ class PedidoController extends Controller
                 ]);
                 
                 // Descontamos del stock
-                Producto::find($item['producto_id'])->decrement('stock', $item['cantidad']);
+                $producto = Producto::find($item['producto_id']);
+                $producto->decrement('stock', $item['cantidad']);
+
+                // 2. LLAMAMOS AL EVENTO DE FORMA LIMPIA
+                if ($producto->fresh()->stock <= 5) {
+                    broadcast(new StockBajoAlerta($producto, $producto->fresh()->stock));
+                }
             }
             return $p;
         });
 
-        // 2. DESPACHAMOS EL JOB A LA COLA (Con retraso de 5 segundos para que Vue lo alcance a ver "Procesando")
+        // 3. LLAMAMOS AL EVENTO DE FORMA LIMPIA
+        broadcast(new NuevoPedidoRecibido($pedido))->toOthers();
+
         EnviarConfirmacionPedido::dispatch($pedido)->delay(now()->addSeconds(5));
 
         return response()->json(['pedido_id' => $pedido->id], 201);
     }
 
-    // Vue necesita este método para preguntar "¿El email ya se envió?"
     public function show(Pedido $pedido)
     {
         return response()->json($pedido);
