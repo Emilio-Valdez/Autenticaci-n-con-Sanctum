@@ -35,4 +35,6 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // NUEVO: Eliminar un producto (Protegido internamente por Policy SOLO para Admin)
     Route::delete('/productos/{producto}', [ProductoController::class, 'destroy']);
+
+    Route::apiResource('pedidos', App\Http\Controllers\PedidoController::class)->only(['store', 'show']);
 });

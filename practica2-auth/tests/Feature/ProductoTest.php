@@ -14,20 +14,22 @@ class ProductoTest extends TestCase
 
     private function actingAsAdmin()
     {
+        // Le decimos a VS Code que confíe en que $admin es un Usuario
+        /** @var User $admin */
         $admin = User::factory()->create(['rol' => 'admin']);
+        
         return $this->actingAs($admin, 'sanctum');
     }
 
     public function test_puede_listar_productos(): void
     {
-        // Creamos una categoría para que el factory de productos no falle
         $categoria = Categoria::create(['nombre' => 'Test', 'slug' => 'test']);
         Producto::factory(5)->create(['categoria_id' => $categoria->id]);
 
         $this->actingAsAdmin()
              ->getJson('/api/productos')
              ->assertOk()
-             ->assertJsonStructure(['data', 'meta']); // Verifica la paginación
+             ->assertJsonStructure(['data', 'meta']); 
     }
 
     public function test_puede_crear_producto(): void
@@ -46,12 +48,14 @@ class ProductoTest extends TestCase
 
     public function test_cliente_no_puede_eliminar(): void
     {
+        // Le decimos a VS Code que confíe en que $cliente es un Usuario
+        /** @var User $cliente */
         $cliente = User::factory()->create(['rol' => 'cliente']);
         $categoria = Categoria::create(['nombre' => 'Test', 'slug' => 'test']);
         $producto = Producto::factory()->create(['categoria_id' => $categoria->id]);
 
         $this->actingAs($cliente, 'sanctum')
              ->deleteJson("/api/productos/{$producto->id}")
-             ->assertForbidden(); // Debe regresar error 403 [cite: 610-611]
+             ->assertForbidden(); 
     }
 }
